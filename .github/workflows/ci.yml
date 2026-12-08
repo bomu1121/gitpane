@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: bomu1121/margin
+          path: host
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run verify
+        env:
+          YEBIAN_ROOT: ${{ github.workspace }}\host
+      - run: npm run package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gitpane-package
+          path: |
+            dist/*.zip
+            dist/*.sha256

@@ -1,0 +1,36 @@
+{
+  "id": "gitpane.workbench",
+  "name": "GitPane",
+  "version": "0.2.0",
+  "apiVersion": 2,
+  "minAppVersion": "0.1.0",
+  "description": "多仓库源码管理面板：同时查看多个项目的改动、提交历史与分支图，支持获取、拉取、提交与暂存。",
+  "author": "yebian",
+  "repository": "https://github.com/bomu1121/gitpane",
+  "license": "MIT",
+  "features": [
+    "多仓库改动总览：每个仓库独立显示分支、ahead/behind 和暂存状态",
+    "源码管理式提交：按文件暂存、取消暂存，Ctrl+Enter 提交",
+    "提交图谱：多泳道分支图、引用标签、作者与相对时间",
+    "双栏差异：左右全文对照、双列行号、未改动区折叠、作用域面包屑与低饱和语法着色；改动列表默认 380px，可拖动分隔线调整并记住宽度",
+    "文件类型图标：沿用 VS Code / Cursor 的 Seti 图标字体，覆盖常见扩展名与文件名，明暗模式自动切色",
+    "拉取：拉取当前分支上游，或从任意远端分支拉取并合并",
+    "SCM 菜单：按 VS Code 的 scm/title 结构提供推送、克隆、签出、抓取、提交、分支、远程、储藏、标记与工作树命令",
+    "按需启动：只在打开面板时执行 git 命令，不常驻监听工作区"
+  ],
+  "main": "main.js",
+  "permissions": ["git:read", "git:write"],
+  "panels": [
+    {
+      "id": "workbench",
+      "title": "GitPane",
+      "url": "https://gitpane.invalid/",
+      "local": "index.html",
+      "width": 1480,
+      "height": 940,
+      "context": "workbench",
+      "capabilities": ["git.read", "git.write"],
+      "fields": []
+    }
+  ]
+}

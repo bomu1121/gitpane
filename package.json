@@ -1,0 +1,30 @@
+{
+  "name": "gitpane",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "A compact multi-repository Git workbench plugin for Wensu",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bomu1121/gitpane.git"
+  },
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "shots": "node tools/shot-themes.mjs",
+    "verify": "npm run typecheck && npm run build && npm run shots",
+    "install:local": "npm run build && node tools/install-local.mjs",
+    "package": "npm run build && node tools/package.mjs"
+  },
+  "dependencies": {
+    "preact": "^10.25.4"
+  },
+  "devDependencies": {
+    "fflate": "^0.8.4",
+    "typescript": "~5.7.3",
+    "vite": "^6.0.7"
+  }
+}

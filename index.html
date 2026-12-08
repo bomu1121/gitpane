@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f3f3f3" />
+    <title>GitPane</title>
+    <style id="gp-critical">
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #f3f3f3;
+      }
+      html[data-mode="dark"],
+      html[data-mode="dark"] body {
+        background: #0d0d0d;
+      }
+      #app {
+        height: 100%;
+      }
+    </style>
+    <script>
+      (function () {
+        var root = document.documentElement
+        var params = new URLSearchParams(window.location.search)
+        var themes = ['neutral', 'warm', 'graphite', 'noblue']
+        var theme = params.get('theme') || ''
+        var mode = params.get('mode') || ''
+        if (themes.indexOf(theme) < 0) {
+          try {
+            theme = localStorage.getItem('gitpane.theme') || ''
+          } catch (error) {}
+        }
+        if (themes.indexOf(theme) < 0) theme = 'neutral'
+        if (mode !== 'light' && mode !== 'dark') {
+          try {
+            mode = localStorage.getItem('gitpane.mode') || ''
+          } catch (error) {}
+        }
+        if (mode !== 'light' && mode !== 'dark') {
+          mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        }
+        root.dataset.theme = theme
+        root.dataset.mode = mode
+        root.style.colorScheme = mode
+        // Paint the shell canvas before the stylesheet arrives. Without this,
+        // a recreated iframe shows one white frame on dark themes.
+        root.style.background = mode === 'dark' ? '#0d0d0d' : '#f3f3f3'
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
