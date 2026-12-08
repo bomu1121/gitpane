@@ -7,6 +7,7 @@
   "description": "多仓库源码管理面板：同时查看多个项目的改动、提交历史与分支图，支持获取、拉取、提交与暂存。",
   "author": "yebian",
   "repository": "https://github.com/bomu1121/gitpane",
+  "registry": "https://github.com/bomu1121/gitpane/releases/latest/download/registry.json",
   "license": "MIT",
   "features": [
     "多仓库改动总览：每个仓库独立显示分支、ahead/behind 和暂存状态",

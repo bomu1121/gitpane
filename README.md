@@ -50,7 +50,7 @@ npm run install:local
 npm run package
 ```
 
-产物是 `dist/gitpane.workbench-0.2.0.zip` 和对应的 `.sha256`，ZIP 根目录只有一个 `gitpane.workbench/` 文件夹，里面是 `plugin.json`、`main.js` 和 `site/`。
+产物是 `dist/gitpane.workbench-0.2.0.zip`、对应的 `.sha256` 和 `dist/registry.json`，ZIP 根目录只有一个 `gitpane.workbench/` 文件夹，里面是 `plugin.json`、`main.js` 和 `site/`。
 
 插件安装目录：
 
@@ -65,8 +65,9 @@ npm run package
 ## 发布
 
 - `package.json`、`plugin/plugin.json`、`package-lock.json` 三处版本必须一致；当前版本 `0.2.0`。
-- `npm run package` 会校验清单、能力、权限、`features`（最多 8 条、每条 ≤120 字符）、仓库地址和旧 `gitpane:` 前缀，然后生成 ZIP 与 SHA256。
-- 推送 `v0.2.0` 标签会触发 GitHub Release：CI 先跑 `npm run verify`，再上传 ZIP 与 `.sha256`。工作流会额外检出公开的 `bomu1121/margin` 宿主仓库（当前主题源在 `feat/native-production-facts-ui` 分支），把 `YEBIAN_ROOT` 指过去，保证 CI 里的主题 CSS 仍来自真实宿主；宿主合回 `main` 后把 workflow 的 `ref` 改回 `main` 即可。
+- `npm run package` 会校验清单、能力、权限、`features`（最多 8 条、每条 ≤120 字符）、仓库地址和旧 `gitpane:` 前缀，然后生成 ZIP、SHA256 与 `registry.json`。
+- `registry.json` 包含插件 id、版本、Release ZIP 地址、SHA256 和 `minAppVersion`；文溯插件页「检查更新」只读取它并显示版本差，不会自动下载或安装。
+- 推送 `v0.2.0` 标签会触发 GitHub Release：CI 先跑 `npm run verify`，再上传 ZIP、`.sha256` 与 `registry.json`。工作流会额外检出公开的 `bomu1121/margin` 宿主仓库（当前主题源在 `feat/native-production-facts-ui` 分支），把 `YEBIAN_ROOT` 指过去，保证 CI 里的主题 CSS 仍来自真实宿主；宿主合回 `main` 后把 workflow 的 `ref` 改回 `main` 即可。
 
 ## 使用
 
