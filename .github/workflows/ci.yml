@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: bomu1121/margin
+          ref: feat/native-production-facts-ui
           path: host
       - uses: actions/setup-node@v4
         with:
