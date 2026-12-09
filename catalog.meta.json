@@ -1,0 +1,20 @@
+{
+  "name": "GitPane",
+  "summary": "多仓库 Git 面板：改动总览、暂存提交、分支图与双栏差异。",
+  "description": "同时查看多个项目的改动、提交历史与分支图。按文件暂存，Ctrl+Enter 提交，拉取当前分支或任意远端分支；差异页提供左右全文对照、双列行号与可折叠未改区。只在你打开面板时执行 git 命令。",
+  "author": "yebian",
+  "license": "MIT",
+  "repository": "https://github.com/bomu1121/gitpane",
+  "categories": [
+    "开发工具"
+  ],
+  "keywords": [
+    "git",
+    "版本控制",
+    "提交",
+    "分支",
+    "差异",
+    "多仓库"
+  ],
+  "screenshots": []
+}
