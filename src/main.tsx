@@ -5,16 +5,43 @@ import { paneClient } from './lib/transport'
 import './styles.css'
 
 const THEMES = ['neutral', 'warm', 'graphite', 'noblue']
+const params = new URLSearchParams(window.location.search)
 
-function applyTheme(theme: unknown, mode: unknown): void {
+function colorValue(value: unknown): string {
+  if (typeof value !== 'string') return ''
+  const text = value.trim()
+  if (text.length > 120) return ''
+  return /^(#[0-9a-f]{3,8}|rgba?\(|hsla?\(|oklch\(|oklab\(|lab\(|lch\(|color\()/i.test(text)
+    ? text
+    : ''
+}
+
+function initialMode(): 'light' | 'dark' {
+  const mode = params.get('mode')
+  if (mode === 'light' || mode === 'dark') return mode
+  if (embedded) return 'light'
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
+function initialTheme(): string {
+  const theme = params.get('theme')
+  return typeof theme === 'string' && THEMES.includes(theme) ? theme : 'neutral'
+}
+
+function applyTheme(theme: unknown, mode: unknown, background?: unknown): void {
   if (typeof theme !== 'string' || !THEMES.includes(theme)) return
   if (mode !== 'light' && mode !== 'dark') return
   const root = document.documentElement
   root.dataset.theme = theme
   root.dataset.mode = mode
   root.style.colorScheme = mode
-  root.style.background = mode === 'dark' ? '#0d0d0d' : '#f3f3f3'
+  root.style.background =
+    colorValue(background) ||
+    colorValue(params.get('bg')) ||
+    (mode === 'dark' ? '#151514' : '#f7f7f5')
   try {
+    localStorage.setItem('wensu.pane.theme', theme)
+    localStorage.setItem('wensu.pane.mode', mode)
     localStorage.setItem('gitpane.theme', theme)
     localStorage.setItem('gitpane.mode', mode)
   } catch {
@@ -86,18 +113,12 @@ async function boot(): Promise<void> {
   await iconFontReady()
   booted = true
   render(<App />, root as HTMLElement)
-  if (!embedded) return
-  // Two frames guarantee the first React paint (with host tokens applied) has
-  // landed before the host removes its skeleton.
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      paneClient.markPainted()
-    })
-  })
 }
 
+applyTheme(initialTheme(), initialMode())
+
 paneClient.onTheme((theme) => {
-  applyTheme(theme.theme, theme.mode)
+  applyTheme(theme.theme, theme.mode, theme.tokens['--shell-surface'])
   applyTokens(theme.tokens)
   void boot()
 })

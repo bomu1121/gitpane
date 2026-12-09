@@ -4,22 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f3f3f3" />
+    <meta name="theme-color" content="#f7f7f5" />
     <title>GitPane</title>
     <style id="gp-critical">
-      html,
-      body {
-        margin: 0;
-        height: 100%;
-        background: #f3f3f3;
-      }
-      html[data-mode="dark"],
-      html[data-mode="dark"] body {
-        background: #0d0d0d;
-      }
-      #app {
-        height: 100%;
-      }
+      html, body { margin: 0; height: 100%; background: #f7f7f5; }
+      html[data-mode="dark"], html[data-mode="dark"] body { background: #151514; }
+      #app { height: 100%; }
     </style>
     <script>
       (function () {
@@ -28,26 +18,27 @@
         var themes = ['neutral', 'warm', 'graphite', 'noblue']
         var theme = params.get('theme') || ''
         var mode = params.get('mode') || ''
+        var embedded = false
+        try { embedded = window.parent !== window } catch (error) { embedded = true }
         if (themes.indexOf(theme) < 0) {
-          try {
-            theme = localStorage.getItem('gitpane.theme') || ''
-          } catch (error) {}
+          try { theme = localStorage.getItem('wensu.pane.theme') || localStorage.getItem('gitpane.theme') || '' } catch (error) {}
         }
         if (themes.indexOf(theme) < 0) theme = 'neutral'
         if (mode !== 'light' && mode !== 'dark') {
-          try {
-            mode = localStorage.getItem('gitpane.mode') || ''
-          } catch (error) {}
+          try { mode = localStorage.getItem('wensu.pane.mode') || localStorage.getItem('gitpane.mode') || '' } catch (error) {}
         }
         if (mode !== 'light' && mode !== 'dark') {
-          mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          mode = embedded ? 'light' : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
         }
+        var bg = params.get('bg') || ''
+        if (!/^(#[0-9a-f]{3,8}|rgba?\(|hsla?\(|oklch\(|oklab\(|lab\(|lch\(|color\()/i.test(bg)) bg = ''
         root.dataset.theme = theme
         root.dataset.mode = mode
         root.style.colorScheme = mode
-        // Paint the shell canvas before the stylesheet arrives. Without this,
-        // a recreated iframe shows one white frame on dark themes.
-        root.style.background = mode === 'dark' ? '#0d0d0d' : '#f3f3f3'
+        // Paint the host canvas before the stylesheet arrives. `bg` is the
+        // shell surface passed by the host, so the cold iframe never guesses
+        // from the OS color scheme and flashes the wrong theme.
+        root.style.background = bg || (mode === 'dark' ? '#151514' : '#f7f7f5')
       })()
     </script>
   </head>

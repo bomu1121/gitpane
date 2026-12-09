@@ -17,7 +17,7 @@ import { Icon } from './components/Icons'
 import { RepoRail } from './components/RepoRail'
 import { errorText, relativeTime } from './lib/format'
 import { SCM_TITLE_MENU, type GitCommandId } from './lib/gitMenu'
-import { onPaneActive, rpc } from './lib/transport'
+import { onPaneActive, paneClient, rpc } from './lib/transport'
 import type { ActionResult, CommitFile, FileChange, GitBranch, GitCommit, GitDiff, RepoStatus, RepoSummary } from './types'
 
 const ACTIVE_KEY = 'gitpane.activeRepo'
@@ -161,6 +161,7 @@ export function App() {
   const moreButtonRef = useRef<HTMLButtonElement | null>(null)
   const contentRef = useRef<HTMLDivElement | null>(null)
   const listDrag = useRef<{ startX: number; startWidth: number } | null>(null)
+  const paintedOnce = useRef(false)
 
   const activeRepo = repos.find((repo) => repo.id === activeId) || null
   const upstream = status?.upstream || activeRepo?.upstream || ''
@@ -174,6 +175,19 @@ export function App() {
   useEffect(() => {
     activeIdRef.current = activeId
   }, [activeId])
+
+  // Do not release the host skeleton on the plugin's own StartupSkeleton or
+  // status placeholder. Wait until the first repo and its status have landed,
+  // or until startup has settled on the empty state.
+  useEffect(() => {
+    if (paintedOnce.current || loadingRepos) return
+    if (activeRepo && loadingStatus) return
+    if (activeRepo && !status && !statusError) return
+    paintedOnce.current = true
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => paneClient.markPainted())
+    })
+  }, [loadingRepos, loadingStatus, activeRepo, status, statusError])
 
   useEffect(() => {
     selectedFileRef.current = selectedFile
