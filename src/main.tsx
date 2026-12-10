@@ -2,6 +2,7 @@ import { render } from 'preact'
 
 import { App } from './App'
 import { paneClient } from './lib/transport'
+import './styles/workbench-base.css'
 import './styles.css'
 
 const THEMES = ['neutral', 'warm', 'graphite', 'noblue']
@@ -38,7 +39,7 @@ function applyTheme(theme: unknown, mode: unknown, background?: unknown): void {
   root.style.background =
     colorValue(background) ||
     colorValue(params.get('bg')) ||
-    (mode === 'dark' ? '#151514' : '#f7f7f5')
+    (mode === 'dark' ? '#0d0d0d' : '#f3f3f3')
   try {
     localStorage.setItem('wensu.pane.theme', theme)
     localStorage.setItem('wensu.pane.mode', mode)
@@ -132,7 +133,6 @@ if (embedded) {
 if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('fixture')) {
   try {
     localStorage.removeItem('gitpane.activeRepo')
-    localStorage.removeItem('gitpane.detailReserved')
   } catch {
     // The fixture still loads without storage.
   }

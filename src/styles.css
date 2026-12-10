@@ -312,13 +312,20 @@ textarea:focus-visible,
   width: 28px;
   height: 28px;
   place-items: center;
-  border-radius: 7px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--wf-radius, 7px);
   color: var(--gp-fg-3);
+  transition: background-color var(--wf-ease, 0.13s ease), color var(--wf-ease, 0.13s ease);
 }
 
 .gp-icon-button:hover {
-  background: var(--gp-hover);
+  background: var(--wf-hover, var(--gp-hover));
   color: var(--gp-fg);
+}
+
+.gp-icon-button:active {
+  background: var(--wf-pressed, var(--gp-hover-strong));
 }
 
 .gp-body {
@@ -750,16 +757,17 @@ textarea:focus-visible,
 
 .gp-button {
   display: inline-flex;
-  min-height: 30px;
+  height: var(--wf-control-h, 30px);
+  min-height: var(--wf-control-h, 30px);
   align-items: center;
   justify-content: center;
   gap: 5px;
   padding: 0 11px;
   border: 1px solid transparent;
-  border-radius: 7px;
-  font-size: 11.5px;
-  line-height: 1.2;
+  border-radius: var(--wf-radius, 7px);
+  font: 400 12px/1 var(--wf-font, var(--gp-font));
   white-space: nowrap;
+  transition: background-color var(--wf-ease, 0.13s ease), border-color var(--wf-ease, 0.13s ease), color var(--wf-ease, 0.13s ease), opacity var(--wf-ease, 0.13s ease);
 }
 
 .gp-button.is-primary {
@@ -775,13 +783,14 @@ textarea:focus-visible,
 }
 
 .gp-button.is-secondary {
-  border-color: var(--gp-border);
-  background: var(--gp-surface);
+  border-color: var(--wf-border, var(--gp-border));
+  background: var(--wf-surface, var(--gp-surface));
   color: var(--gp-fg-2);
 }
 
 .gp-button.is-secondary:hover:not(:disabled) {
-  background: var(--gp-hover);
+  border-color: var(--wf-border-strong, var(--gp-border-strong));
+  background: var(--wf-hover, var(--gp-hover));
   color: var(--gp-fg);
 }
 
@@ -811,9 +820,10 @@ textarea:focus-visible,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 0 13px;
+  padding: 0 11px;
   color: var(--gp-fg-3);
-  font-size: 12.5px;
+  font: 400 12.5px/1 var(--wf-font, var(--gp-font));
+  transition: color var(--wf-ease, 0.13s ease);
 }
 
 .gp-tabs > button:hover {
@@ -858,8 +868,7 @@ textarea:focus-visible,
 }
 
 .gp-tab-count.is-zero {
-  background: transparent;
-  color: var(--gp-fg-3);
+  visibility: hidden;
 }
 
 .gp-tab-spacer {
@@ -1865,14 +1874,9 @@ body.gp-resizing * {
 
 .gp-detail-empty-mark {
   display: grid;
-  width: 46px;
-  height: 46px;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
   place-items: center;
-  border: 1px solid var(--gp-border);
-  border-radius: 12px;
-  background: var(--gp-bg);
-  color: var(--gp-fg-3);
+  color: color-mix(in srgb, var(--gp-fg-3) 78%, transparent);
 }
 
 .gp-detail-empty b {
@@ -2665,22 +2669,21 @@ body.gp-resizing * {
 
 .gp-path-input input {
   min-width: 0;
-  height: 32px;
+  height: var(--wf-field-h, 32px);
   flex: 1;
   padding: 0 10px;
-  border: 1px solid var(--gp-border-strong);
-  border-radius: 8px;
+  border: 1px solid var(--wf-border, var(--gp-border));
+  border-radius: var(--wf-radius, 7px);
   outline: none;
-  background: var(--gp-surface);
+  background: var(--wf-surface, var(--gp-surface));
   color: var(--gp-fg);
-  font-family: var(--gp-mono);
-  font-size: 11px;
+  font: 400 12.5px/1.4 var(--wf-font, var(--gp-font));
 }
 
 .gp-path-input input:focus {
-  border-color: var(--gp-border-strong);
+  border-color: var(--wf-border-strong, var(--gp-border-strong));
   outline: none;
-  box-shadow: 0 0 0 2px var(--gp-border-light);
+  box-shadow: var(--wf-focus-ring);
 }
 
 .gp-path-input .gp-button {
@@ -3011,19 +3014,19 @@ body.gp-resizing * {
 
 .gp-text-input {
   width: 100%;
-  height: 32px;
+  height: var(--wf-field-h, 32px);
   padding: 0 10px;
-  border: 1px solid var(--gp-border-strong);
-  border-radius: 6px;
-  background: var(--gp-bg);
+  border: 1px solid var(--wf-border, var(--gp-border));
+  border-radius: var(--wf-radius, 7px);
+  background: var(--wf-surface, var(--gp-surface));
   color: var(--gp-fg);
-  font: inherit;
-  font-size: 12.5px;
+  font: 400 12.5px/1.4 var(--wf-font, var(--gp-font));
 }
 
 .gp-text-input:focus {
   outline: none;
-  border-color: var(--gp-fg-3);
+  border-color: var(--wf-border-strong, var(--gp-border-strong));
+  box-shadow: var(--wf-focus-ring);
 }
 
 .gp-dialog.is-prompt {
