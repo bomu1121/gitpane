@@ -21,7 +21,6 @@ import { onPaneActive, paneClient, rpc } from './lib/transport'
 import type { ActionResult, CommitFile, FileChange, GitBranch, GitCommit, GitDiff, RepoStatus, RepoSummary } from './types'
 
 const ACTIVE_KEY = 'gitpane.activeRepo'
-const DETAIL_KEY = 'gitpane.detailReserved'
 const LIST_WIDTH_KEY = 'gitpane.listWidth'
 const LIST_WIDTH_DEFAULT = 380
 const LIST_WIDTH_MIN = 300
@@ -63,14 +62,6 @@ function storedActive(): string {
     return localStorage.getItem(ACTIVE_KEY) || ''
   } catch {
     return ''
-  }
-}
-
-function storedDetailReserved(): boolean {
-  try {
-    return localStorage.getItem(DETAIL_KEY) === '1'
-  } catch {
-    return false
   }
 }
 
@@ -138,10 +129,6 @@ export function App() {
   const [lastRefresh, setLastRefresh] = useState(Date.now())
   const [clock, setClock] = useState(Date.now())
   const [active, setActive] = useState(true)
-  // Once the detail pane has been used, keep its column reserved. Closing a
-  // diff, staging the last file or committing must not snap the change list
-  // back to full width and reflow every row.
-  const [detailReserved, setDetailReserved] = useState(storedDetailReserved)
   const [listWidth, setListWidth] = useState(storedListWidth)
   const [resizingList, setResizingList] = useState(false)
   const [wideSplit, setWideSplit] = useState(() =>
@@ -272,15 +259,6 @@ export function App() {
     adoptRepo(id)
     const warm = statusCache.current.get(id)
     if (warm) resolveDetailForRepo(warm)
-  }
-
-  function reserveDetail(): void {
-    setDetailReserved(true)
-    try {
-      localStorage.setItem(DETAIL_KEY, '1')
-    } catch {
-      // The current session still keeps the column reserved without storage.
-    }
   }
 
   function showToast(message: string, tone: 'ok' | 'error' | 'info' = 'info'): void {
@@ -578,7 +556,6 @@ export function App() {
     setSelectedCommit(null)
     setDiffScope('worktree')
     setSelectedFile(file)
-    reserveDetail()
     // Keep the previous patch on screen while the next one loads. The header
     // also stays on the previous file until the new diff lands, so a file
     // switch is one atomic swap instead of skeleton -> content.
@@ -672,7 +649,6 @@ export function App() {
     setDiffScope('commit')
     setSelectedFile({ path: file.path, staged: false })
     setDiffKicker('提交差异')
-    reserveDetail()
     setDiff(null)
     setDiffError('')
     setDiffLoading(true)
@@ -1616,13 +1592,14 @@ export function App() {
   const changedCount = status?.changed ?? activeRepo?.changed ?? 0
   const ahead = status?.ahead ?? activeRepo?.ahead ?? 0
   const behind = status?.behind ?? activeRepo?.behind ?? 0
-  // The detail column belongs to the tab that can actually use it. History is
-  // a full-width ledger unless the user explicitly opens a commit; a diff or
-  // the reserved worktree placeholder must never squeeze the history list.
+  // The detail column belongs to the tab that can actually use it. On the
+  // changes tab it is reserved from the first paint so rows never snap from
+  // full width to a split; history stays a full-width ledger until a commit
+  // is opened.
   const showWorktreeDiff = tab === 'changes' && Boolean(selectedFile) && diffScope === 'worktree'
   const showCommitDetail = tab === 'history' && Boolean(selectedCommit) && !selectedFile
   const showCommitDiff = tab === 'history' && Boolean(selectedFile) && diffScope === 'commit'
-  const showPlaceholder = tab === 'changes' && detailReserved && !selectedFile
+  const showPlaceholder = tab === 'changes' && !selectedFile
   const splitActive = wideSplit && (showWorktreeDiff || showCommitDetail || showCommitDiff || showPlaceholder)
   const splitStyle = `--gp-list-width: ${listWidth}px`
 
@@ -2097,7 +2074,7 @@ function DetailPlaceholder() {
       </div>
       <div class="gp-detail-body">
         <span class="gp-detail-empty-mark">
-          <Icon name="file" size={22} />
+          <Icon name="file" size={26} />
         </span>
         <b>选择一个文件查看差异</b>
         <span>暂存、提交或切换仓库后，这块区域保持原位。</span>
