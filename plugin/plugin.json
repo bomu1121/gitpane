@@ -1,7 +1,7 @@
 {
   "id": "gitpane.workbench",
   "name": "GitPane",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "apiVersion": 2,
   "minAppVersion": "0.1.0",
   "description": "多仓库源码管理面板：同时查看多个项目的改动、提交历史与分支图，支持获取、拉取、提交与暂存。",
@@ -20,7 +20,10 @@
     "按需启动：只在打开面板时执行 git 命令，不常驻监听工作区"
   ],
   "main": "main.js",
-  "permissions": ["git:read", "git:write"],
+  "permissions": [
+    "git:read",
+    "git:write"
+  ],
   "panels": [
     {
       "id": "workbench",
@@ -30,7 +33,10 @@
       "width": 1480,
       "height": 940,
       "context": "workbench",
-      "capabilities": ["git.read", "git.write"],
+      "capabilities": [
+        "git.read",
+        "git.write"
+      ],
       "fields": []
     }
   ]
