@@ -3,10 +3,10 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 
 import { FileTypeIcon } from './FileTypeIcon'
 import { Icon } from './Icons'
+import { QuietLoad } from '../lib/quiet-load'
 import { buildDiffView, type DiffBlock, type DiffRow, type DiffSide } from '../lib/diffView'
 import type { GitDiff } from '../types'
 
-const SKELETON_WIDTHS = Array.from({ length: 34 }, (_, index) => 22 + ((index * 19) % 52))
 const EMPTY_FOLDS: Record<string, boolean> = {}
 
 function sideView(side: DiffSide, position: 'left' | 'right', key: string) {
@@ -161,22 +161,7 @@ export function DiffPane({
         </button>
       </div>
       <div class="gp-detail-body is-diff-body">
-        {!diff && loading && (
-          <div class="gp-diff-skeleton" role="status" aria-label="正在读取差异">
-            {SKELETON_WIDTHS.map((width, index) => (
-              <div class="gp-diff-skeleton-row" key={index} aria-hidden="true">
-                <div class="gp-diff-skeleton-cell">
-                  <span class="gp-diff-skeleton-no" />
-                  <span class="gp-diff-skeleton-line" style={{ width: `${width}%` }} />
-                </div>
-                <div class="gp-diff-skeleton-cell">
-                  <span class="gp-diff-skeleton-no" />
-                  <span class="gp-diff-skeleton-line" style={{ width: `${100 - width / 2}%` }} />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        {!diff && loading && <QuietLoad label="正在读取差异…" compact />}
         {!loading && error && (
           <div class="gp-detail-error">
             <Icon name="alert" size={15} />

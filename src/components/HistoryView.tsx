@@ -2,6 +2,7 @@ import { useMemo, useState } from 'preact/hooks'
 
 import { Graph } from './Graph'
 import { Icon } from './Icons'
+import { QuietLoad } from '../lib/quiet-load'
 import { buildGraph, commitRefLabel } from '../lib/graph'
 import { relativeTime } from '../lib/format'
 import type { GitCommit } from '../types'
@@ -10,11 +11,12 @@ interface Props {
   commits: GitCommit[]
   loading: boolean
   selectedHash: string
+  compact?: boolean
   onSelect: (commit: GitCommit) => void
   onRefresh: () => void
 }
 
-export function HistoryView({ commits, loading, selectedHash, onSelect, onRefresh }: Props) {
+export function HistoryView({ commits, loading, selectedHash, compact = false, onSelect, onRefresh }: Props) {
   const [query, setQuery] = useState('')
   const model = useMemo(() => buildGraph(commits), [commits])
   const filtered = useMemo(() => {
@@ -31,7 +33,7 @@ export function HistoryView({ commits, loading, selectedHash, onSelect, onRefres
   const filteredGraph = useMemo(() => (query.trim() ? buildGraph(filtered) : model), [filtered, model, query])
 
   return (
-    <div class="gp-history">
+    <div class={`gp-history${compact ? ' is-compact' : ''}`}>
       <div class="gp-history-tools">
         <label class="gp-search">
           <Icon name="search" size={13} />
@@ -97,15 +99,7 @@ export function HistoryView({ commits, loading, selectedHash, onSelect, onRefres
             </div>
           </div>
         ) : loading ? (
-          <div class="gp-skeleton-rows is-history" aria-busy="true">
-            {[0, 1, 2, 3, 4, 5, 6, 7].map((row) => (
-              <span class="gp-skeleton-row" key={row}>
-                <span class="gp-skeleton-dot" />
-                <span class="gp-skeleton-line is-wide" />
-                <span class="gp-skeleton-line is-meta" />
-              </span>
-            ))}
-          </div>
+          <QuietLoad label="正在读取提交历史…" compact />
         ) : (
           <div class="gp-empty-state">
             <Icon name="history" size={26} />

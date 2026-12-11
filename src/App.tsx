@@ -14,6 +14,7 @@ import {
 } from './components/GitDialogs'
 import { HistoryView } from './components/HistoryView'
 import { Icon } from './components/Icons'
+import { QuietLoad } from './lib/quiet-load'
 import { RepoRail } from './components/RepoRail'
 import { errorText, relativeTime } from './lib/format'
 import { SCM_TITLE_MENU, type GitCommandId } from './lib/gitMenu'
@@ -147,8 +148,49 @@ export function App() {
   const pullMenuRef = useRef<HTMLDivElement | null>(null)
   const moreButtonRef = useRef<HTMLButtonElement | null>(null)
   const contentRef = useRef<HTMLDivElement | null>(null)
+  const appRef = useRef<HTMLDivElement | null>(null)
   const listDrag = useRef<{ startX: number; startWidth: number } | null>(null)
   const paintedOnce = useRef(false)
+  const stableLayout = useRef({ width: 0, height: 0, main: 0, detail: 0 })
+  const viewportFrozen = useRef(false)
+
+  function snapshotStableLayout(): void {
+    if (viewportFrozen.current) return
+    const content = contentRef.current
+    if (!content || window.innerWidth < 320 || window.innerHeight < 240) return
+    const main = content.querySelector<HTMLElement>('.gp-content-main')?.getBoundingClientRect().width || 0
+    const detail = content.querySelector<HTMLElement>('.gp-detail')?.getBoundingClientRect().width || 0
+    stableLayout.current = { width: window.innerWidth, height: window.innerHeight, main, detail }
+  }
+
+  function freezeViewport(): void {
+    const app = appRef.current
+    const content = contentRef.current
+    const stable = stableLayout.current
+    if (!app || !content || !stable.width || !stable.main || !stable.detail) return
+    viewportFrozen.current = true
+    app.style.width = `${stable.width}px`
+    app.style.height = `${stable.height}px`
+    app.classList.add('is-viewport-frozen')
+    content.style.setProperty('--gp-freeze-main', `${stable.main}px`)
+    content.style.setProperty('--gp-freeze-detail', `${stable.detail}px`)
+  }
+
+  function releaseViewportFreeze(): void {
+    if (!viewportFrozen.current) return
+    viewportFrozen.current = false
+    const app = appRef.current
+    const content = contentRef.current
+    if (app) {
+      app.style.width = ''
+      app.style.height = ''
+      app.classList.remove('is-viewport-frozen')
+    }
+    if (content) {
+      content.style.removeProperty('--gp-freeze-main')
+      content.style.removeProperty('--gp-freeze-detail')
+    }
+  }
 
   const activeRepo = repos.find((repo) => repo.id === activeId) || null
   const upstream = status?.upstream || activeRepo?.upstream || ''
@@ -182,10 +224,68 @@ export function App() {
 
   useEffect(() => {
     const query = window.matchMedia(SPLIT_QUERY)
-    const sync = () => setWideSplit(query.matches)
+    let timer = 0
+    const apply = () => {
+      // Windows minimize/restore animates the WebView through transient
+      // viewport sizes (for example 1071px and then 35x14 before the real
+      // 1607px frame). Letting those flip the split state makes the detail
+      // pane grow and snap back on restore, so only commit a settled size.
+      if (window.innerWidth < 320 || window.innerHeight < 240) return
+      setWideSplit(query.matches)
+    }
+    const sync = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(apply, 200)
+    }
     sync()
     query.addEventListener('change', sync)
-    return () => query.removeEventListener('change', sync)
+    return () => {
+      window.clearTimeout(timer)
+      query.removeEventListener('change', sync)
+    }
+  }, [])
+
+  // Windows restore animates through 1071px and even 35x14 before the real
+  // viewport returns. Freeze the last settled layout for those frames so the
+  // detail pane is clipped by the window instead of reflowing and snapping back.
+  useEffect(() => {
+    let settleTimer = 0
+    let snapshotFrame = 0
+    const scheduleSnapshot = (delay = 300) => {
+      window.clearTimeout(settleTimer)
+      settleTimer = window.setTimeout(() => {
+        snapshotFrame = window.requestAnimationFrame(snapshotStableLayout)
+      }, delay)
+    }
+    const onResize = () => {
+      const width = window.innerWidth
+      const height = window.innerHeight
+      const stable = stableLayout.current
+      const transient =
+        Boolean(stable.width) &&
+        (width < 320 || height < 240 || (stable.width >= 900 && width < stable.width * 0.8 && height <= stable.height + 1))
+      if (transient) {
+        if (!viewportFrozen.current) freezeViewport()
+        window.clearTimeout(settleTimer)
+        settleTimer = window.setTimeout(() => {
+          if (window.innerWidth < stable.width * 0.95 || window.innerHeight < stable.height * 0.95) {
+            releaseViewportFreeze()
+            scheduleSnapshot()
+          }
+        }, 320)
+        return
+      }
+      if (viewportFrozen.current) releaseViewportFreeze()
+      scheduleSnapshot()
+    }
+    scheduleSnapshot(0)
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.clearTimeout(settleTimer)
+      window.cancelAnimationFrame(snapshotFrame)
+      window.removeEventListener('resize', onResize)
+      releaseViewportFreeze()
+    }
   }, [])
 
   useEffect(() => {
@@ -1601,10 +1701,15 @@ export function App() {
   const showCommitDiff = tab === 'history' && Boolean(selectedFile) && diffScope === 'commit'
   const showPlaceholder = tab === 'changes' && !selectedFile
   const splitActive = wideSplit && (showWorktreeDiff || showCommitDetail || showCommitDiff || showPlaceholder)
+
+  useEffect(() => {
+    const timer = window.setTimeout(snapshotStableLayout, 320)
+    return () => window.clearTimeout(timer)
+  }, [splitActive, listWidth, tab, activeId])
   const splitStyle = `--gp-list-width: ${listWidth}px`
 
   return (
-    <div class="gp-app">
+    <div class="gp-app" ref={appRef}>
       <header class="gp-titlebar">
         <div class="gp-brand">
           <span class="gp-brand-mark">
@@ -1872,6 +1977,7 @@ export function App() {
                                 (tab === 'history' && !commits.length && !logLoaded.current.has(activeId))
                               }
                               selectedHash={selectedCommit?.hash || ''}
+                              compact={splitActive}
                               onSelect={(commitValue) => {
                                 closeFile()
                                 setSelectedCommit(commitValue)
@@ -1949,11 +2055,11 @@ export function App() {
       <footer class="gp-statusbar">
         {!activeRepo && loadingRepos ? (
           <>
-            <span class="gp-statusbar-boot" aria-hidden="true">
-              <span class="gp-statusbar-pill is-branch" />
-              <span class="gp-statusbar-pill is-meta" />
-              <span class="gp-statusbar-pill is-meta is-short" />
+            <span class="gp-status-item">
+              <Icon name="branch" size={11} />
+              正在读取仓库…
             </span>
+            <span class="gp-status-spacer" />
             <span class="gp-status-live">
               <span class="gp-live-dot" /> 无后台监听
             </span>
@@ -2086,90 +2192,22 @@ function DetailPlaceholder() {
 function StartupSkeleton() {
   return (
     <>
-      <aside class="gp-rail gp-rail-skeleton" role="status" aria-label="正在读取仓库">
+      <aside class="gp-rail" aria-hidden="true">
         <div class="gp-rail-head">
-          <span class="gp-skeleton-line is-rail-title" />
-          <span class="gp-skeleton-pill is-rail-icon" />
-        </div>
-        <div class="gp-rail-list">
-          {[0, 1, 2, 3].map((row) => (
-            <span class="gp-repo-skeleton" key={row}>
-              <span class="gp-skeleton-avatar" />
-              <span class="gp-skeleton-stack">
-                <span class="gp-skeleton-line is-name" />
-                <span class="gp-skeleton-line is-branch" />
-              </span>
-            </span>
-          ))}
+          <span>仓库</span>
+          <span class="gp-rail-count">0</span>
+          <span class="gp-icon-button">
+            <Icon name="plus" size={14} />
+          </span>
         </div>
       </aside>
       <main class="gp-main">
-        <div class="gp-repo-head" aria-hidden="true">
-          <div class="gp-repo-heading">
-            <span class="gp-skeleton-line is-repo-title" />
-            <span class="gp-skeleton-line is-repo-path" />
-          </div>
-          <div class="gp-head-actions">
-            <span class="gp-skeleton-pill is-action" />
-            <span class="gp-skeleton-pill is-action" />
-          </div>
-        </div>
-        <div class="gp-tabs is-skeleton" aria-hidden="true">
-          <span class="gp-skeleton-line is-tab" />
-          <span class="gp-skeleton-line is-tab" />
-        </div>
-        <RepoStatusSkeleton mode="changes" />
+        <QuietLoad label="正在读取仓库…" />
       </main>
     </>
   )
 }
 
 function RepoStatusSkeleton({ mode }: { mode: Tab }) {
-  if (mode === 'history') {
-    return (
-      <div class="gp-skeleton" role="status" aria-busy="true" aria-label="正在读取提交历史">
-        <div class="gp-history-tools is-skeleton">
-          <span class="gp-skeleton-pill is-search" />
-        </div>
-        <div class="gp-history-head is-skeleton">
-          <span class="gp-skeleton-line is-head" />
-          <span class="gp-skeleton-line is-head" />
-          <span class="gp-skeleton-line is-head" />
-          <span class="gp-skeleton-line is-head" />
-        </div>
-        <div class="gp-skeleton-rows">
-          {[0, 1, 2, 3, 4, 5, 6, 7].map((row) => (
-            <span class="gp-skeleton-row" key={row}>
-              <span class="gp-skeleton-dot" />
-              <span class="gp-skeleton-line is-wide" />
-              <span class="gp-skeleton-line is-meta" />
-            </span>
-          ))}
-        </div>
-      </div>
-    )
-  }
-  return (
-    <div class="gp-skeleton" role="status" aria-busy="true" aria-label="正在读取仓库状态">
-      <div class="gp-skeleton-rows">
-        {[0, 1].map((group) => (
-          <div class="gp-skeleton-group" key={group}>
-            <span class="gp-skeleton-line is-head" />
-            {[0, 1, 2].map((row) => (
-              <span class="gp-skeleton-row" key={row}>
-                <span class="gp-skeleton-icon" />
-                <span class="gp-skeleton-line is-file" />
-                <span class="gp-skeleton-letter" />
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-      <div class="gp-skeleton-compose">
-        <span class="gp-skeleton-pill is-textarea" />
-        <span class="gp-skeleton-line is-commit-hint" />
-        <span class="gp-skeleton-pill is-submit" />
-      </div>
-    </div>
-  )
+  return <QuietLoad label={mode === 'history' ? '正在读取提交历史…' : '正在读取仓库状态…'} compact />
 }
