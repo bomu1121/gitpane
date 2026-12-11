@@ -846,7 +846,8 @@ const scenarios = [
         tabs: [...document.querySelectorAll('.gp-tabs > button')].map((node) => Math.round(node.getBoundingClientRect().width * 10) / 10),
         badge: rect(document.querySelector('.gp-tab-count')),
         statusItems: statusItems(),
-        skeleton: document.querySelector('.gp-diff-skeleton') ? scroll(document.querySelector('.gp-diff-skeleton')) : null,
+        skeleton: Boolean(document.querySelector('.gp-diff-skeleton')),
+        quiet: Boolean(document.querySelector('.wf-quiet.is-visible')),
         diff: scroll(document.querySelector('.gp-diff-code')),
         empty: Boolean(document.querySelector('.gp-detail-empty')),
         rows: document.querySelectorAll('.gp-file-row').length,
@@ -1608,20 +1609,24 @@ async function main() {
               }
             }
           }
-          if (phase !== 'commit' && phase !== 'history' && tail.some((frame) => frame.skeleton)) {
-            throw new Error(scenario.name + ': ' + phase + ' showed the diff skeleton')
+          if (tail.some((frame) => frame.skeleton)) {
+            throw new Error(scenario.name + ': ' + phase + ' showed the old multi-row skeleton')
+          }
+          if (tail.some((frame) => frame.quiet)) {
+            throw new Error(scenario.name + ': ' + phase + ' left a loading frame mounted')
           }
           settled.set(phase, tail[tail.length - 1])
         }
         const firstOpen = frames.filter((frame) => frame.phase === 'first-open')
-        const skeletonFrame = firstOpen.find((frame) => frame.skeleton)
-        if (!skeletonFrame) throw new Error(scenario.name + ': first open never showed the skeleton')
         const diffFrame = firstOpen.find((frame) => frame.diff)
         if (!diffFrame) throw new Error(scenario.name + ': first open never loaded a diff')
-        if (skeletonFrame.skeleton[0] !== diffFrame.diff[0]) {
-          throw new Error(
-            scenario.name + ': skeleton/diff scrollbar width differ ' + skeletonFrame.skeleton[0] + '/' + diffFrame.diff[0],
-          )
+        if (firstOpen.some((frame) => frame.skeleton)) {
+          throw new Error(scenario.name + ': first open still rendered the old multi-row skeleton')
+        }
+        // The fixture answers in about 60ms; under the 250ms reveal delay the
+        // quiet boot must never paint at all.
+        if (firstOpen.some((frame) => frame.quiet)) {
+          throw new Error(scenario.name + ': a sub-250ms load painted a loading frame')
         }
         for (const phase of ['switch-file', 'stage', 'unstage', 'stage-all', 'unstage-all', 'commit']) {
           const frame = settled.get(phase)
