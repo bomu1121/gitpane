@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 
 import { Icon } from './Icons'
+import { useDialogFocus } from '../lib/dialogFocus'
 
 export function PromptDialog({
   open,
@@ -45,12 +46,19 @@ export function PromptDialog({
     setSecond(secondary?.initial || '')
   }, [open, initial, secondary?.initial])
 
+  const dialogRef = useDialogFocus({
+    open,
+    onClose,
+    canClose: !busy,
+    initialFocus: () => dialogRef.current?.querySelector<HTMLInputElement>('#gp-prompt-value') ?? null,
+  })
+
   if (!open) return null
   const ready = Boolean(value.trim()) && (!secondary || Boolean(second.trim()))
 
   return (
     <div class="gp-dialog-overlay" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section class="gp-dialog is-prompt" role="dialog" aria-modal="true" aria-label={title}>
+      <section ref={dialogRef} class="gp-dialog is-prompt" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
         <header class="gp-dialog-head">
           <div>
             <span class="gp-dialog-kicker">{kicker || 'Git'}</span>
@@ -231,11 +239,18 @@ export function PickerDialog({
     row?.scrollIntoView({ block: 'nearest' })
   }, [open, selected])
 
+  const dialogRef = useDialogFocus({
+    open,
+    onClose,
+    canClose: !busy,
+    initialFocus: () => dialogRef.current?.querySelector<HTMLInputElement>('.gp-search input') ?? null,
+  })
+
   if (!open) return null
 
   return (
     <div class="gp-dialog-overlay" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section class="gp-dialog" role="dialog" aria-modal="true" aria-label={title}>
+      <section ref={dialogRef} class="gp-dialog" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
         <header class="gp-dialog-head">
           <div>
             <span class="gp-dialog-kicker">{kicker || 'Git'}</span>
@@ -364,10 +379,17 @@ export function OutputDialog({
   onRefresh: () => void
   onClose: () => void
 }) {
+  const dialogRef = useDialogFocus({
+    open,
+    onClose,
+    canClose: !busy,
+    initialFocus: () => dialogRef.current?.querySelector<HTMLElement>('.gp-dialog-head .gp-icon-button') ?? null,
+  })
+
   if (!open) return null
   return (
     <div class="gp-dialog-overlay" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section class="gp-dialog is-output" role="dialog" aria-modal="true" aria-label="Git 输出">
+      <section ref={dialogRef} class="gp-dialog is-output" role="dialog" aria-modal="true" aria-label="Git 输出" tabIndex={-1}>
         <header class="gp-dialog-head">
           <div>
             <span class="gp-dialog-kicker">Git</span>
@@ -414,10 +436,17 @@ export function ActionConfirmDialog({
   onClose: () => void
   onConfirm: () => void
 }) {
+  const dialogRef = useDialogFocus({
+    open,
+    onClose,
+    canClose: !busy,
+    initialFocus: () => dialogRef.current?.querySelector<HTMLElement>('.gp-dialog-foot .gp-button') ?? null,
+  })
+
   if (!open) return null
   return (
     <div class="gp-dialog-overlay" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section class="gp-dialog is-confirm" role="dialog" aria-modal="true" aria-label={title}>
+      <section ref={dialogRef} class="gp-dialog is-confirm" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
         <header class="gp-dialog-head">
           <div>
             <span class="gp-dialog-kicker">{kicker || 'Git'}</span>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 
 import { Icon } from './Icons'
+import { useDialogFocus } from '../lib/dialogFocus'
 import type { GitBranch, RepoSummary } from '../types'
 
 function branchShort(branch: GitBranch): string {
@@ -42,13 +43,20 @@ export function PullDialog({
     setSelected(remotes.some((branch) => branch.name === upstream) ? upstream : '')
   }, [open, remotes, upstream])
 
+  const dialogRef = useDialogFocus({
+    open,
+    onClose,
+    canClose: !busy,
+    initialFocus: () => dialogRef.current?.querySelector<HTMLInputElement>('.gp-search input') ?? null,
+  })
+
   if (!open) return null
   const filtered = remotes.filter((branch) => branch.name.toLowerCase().includes(query.trim().toLowerCase()))
   const target = remotes.find((branch) => branch.name === selected)
 
   return (
     <div class="gp-dialog-overlay" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section class="gp-dialog" role="dialog" aria-modal="true" aria-label="拉取自">
+      <section ref={dialogRef} class="gp-dialog" role="dialog" aria-modal="true" aria-label="拉取自" tabIndex={-1}>
         <header class="gp-dialog-head">
           <div>
             <span class="gp-dialog-kicker">Git</span>
@@ -133,10 +141,17 @@ export function AddRepoDialog({
     if (!open) setPath('')
   }, [open])
 
+  const dialogRef = useDialogFocus({
+    open,
+    onClose,
+    canClose: !busy,
+    initialFocus: () => dialogRef.current?.querySelector<HTMLInputElement>('#gp-repo-path') ?? null,
+  })
+
   if (!open) return null
   return (
     <div class="gp-dialog-overlay" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section class="gp-dialog is-small" role="dialog" aria-modal="true" aria-label="添加仓库">
+      <section ref={dialogRef} class="gp-dialog is-small" role="dialog" aria-modal="true" aria-label="添加仓库" tabIndex={-1}>
         <header class="gp-dialog-head">
           <div>
             <span class="gp-dialog-kicker">仓库列表</span>
@@ -208,10 +223,17 @@ export function ConfirmDialog({
   onClose: () => void
   onConfirm: () => void
 }) {
+  const dialogRef = useDialogFocus({
+    open: Boolean(repo),
+    onClose,
+    canClose: !busy,
+    initialFocus: () => dialogRef.current?.querySelector<HTMLElement>('.gp-dialog-foot .gp-button') ?? null,
+  })
+
   if (!repo) return null
   return (
     <div class="gp-dialog-overlay" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section class="gp-dialog is-confirm" role="dialog" aria-modal="true" aria-label="移除仓库">
+      <section ref={dialogRef} class="gp-dialog is-confirm" role="dialog" aria-modal="true" aria-label="移除仓库" tabIndex={-1}>
         <header class="gp-dialog-head">
           <div>
             <span class="gp-dialog-kicker">仓库列表</span>
