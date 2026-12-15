@@ -446,6 +446,22 @@ export function installFixture(): void {
   const slowMs = slowParam ? Number(slowParam) || 90 : 0
   const longMode = params.has('long')
   const longDiff = params.has('long') ? Array.from({ length: 40 }, () => diff.patch).join('\n') : diff.patch
+  const fixtureBranches = params.has('manyBranches')
+    ? [
+        ...branches,
+        ...Array.from({ length: 36 }, (_, index): GitBranch => {
+          const suffix = String(index + 1).padStart(2, '0')
+          return {
+            name: `origin/topic-${suffix}`,
+            full: `refs/remotes/origin/topic-${suffix}`,
+            kind: 'remote',
+            current: false,
+            upstream: '',
+            remote: 'origin',
+          }
+        }),
+      ]
+    : branches
   const delayed = <T,>(value: T): Promise<T> =>
     slowMs > 0 ? new Promise((resolve) => setTimeout(() => resolve(value), slowMs)) : Promise.resolve(value)
   installMockHandler((method: RpcMethod, params: RpcParams) => {
@@ -460,7 +476,7 @@ export function installFixture(): void {
       case 'log':
         return delayed(commits)
       case 'branches':
-        return branches
+        return fixtureBranches
       case 'diff':
       case 'commitDiff':
         return delayed({

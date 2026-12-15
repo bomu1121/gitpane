@@ -1,4 +1,5 @@
 import type { ChangeKind, FileChange } from '../types'
+import { localizeGitText } from './gitText'
 
 const STATUS_LABELS: Record<ChangeKind, string> = {
   modified: '已修改',
@@ -103,7 +104,11 @@ export function pluralChanges(count: number): string {
 }
 
 export function errorText(cause: unknown): string {
-  if (cause instanceof Error) return cause.message
-  if (typeof cause === 'string') return cause
-  return String(cause ?? '未知错误')
+  const raw =
+    cause instanceof Error
+      ? cause.message
+      : typeof cause === 'string'
+        ? cause
+        : String(cause ?? '未知错误')
+  return localizeGitText(raw)
 }

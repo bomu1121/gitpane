@@ -614,6 +614,94 @@ const scenarios = [
     })()`,
   },
   {
+    name: 'neutral-light-branch-stable',
+    theme: 'neutral',
+    mode: 'light',
+    query: '&manyBranches=1',
+    action: `(async () => {
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+      const raf = () => new Promise((resolve) => requestAnimationFrame(() => resolve()))
+      const chip = document.querySelector('.gp-branch-chip')
+      if (!chip) return
+      chip.click()
+      await wait(80)
+      const dialog = document.querySelector('.gp-dialog[aria-label="切换分支"]')
+      const list = dialog?.querySelector('.gp-branch-list')
+      const input = dialog?.querySelector('.gp-search input')
+      const body = dialog?.querySelector('.gp-dialog-body')
+      if (!dialog || !list || !input) return
+      const box = (node) => {
+        const rect = node.getBoundingClientRect()
+        return [rect.x, rect.y, rect.width, rect.height].map((value) => Math.round(value * 100) / 100)
+      }
+      const sample = (tag) => {
+        const row = list.querySelector('.gp-branch-row')
+        return {
+          tag,
+          dialog: box(dialog),
+          list: box(list),
+          rowWidth: row ? Math.round(row.getBoundingClientRect().width * 100) / 100 : 0,
+          rows: list.querySelectorAll('.gp-branch-row').length,
+          scrollHeight: list.scrollHeight,
+          clientHeight: list.clientHeight,
+          bodyScrollTop: body?.scrollTop || 0,
+          pageScrollTop: document.documentElement.scrollTop,
+        }
+      }
+      const samples = [sample('open')]
+      setNativeValue(input, 'topic')
+      await raf()
+      await raf()
+      await wait(40)
+      samples.push(sample('filtered'))
+      setNativeValue(input, '')
+      await raf()
+      await raf()
+      await wait(40)
+      samples.push(sample('cleared'))
+      const remote = [...dialog.querySelectorAll('.gp-branch-group')].find((node) =>
+        (node.textContent || '').includes('远程'),
+      )
+      remote?.click()
+      await raf()
+      await raf()
+      await wait(160)
+      samples.push(sample('expanded'))
+      const visibleRows = [...list.querySelectorAll('.gp-branch-row')].map((row) => row.dataset.value || '')
+      const expectedSelected = visibleRows[24] || ''
+      for (let index = 0; index < 24; index += 1) {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+        await raf()
+      }
+      await wait(40)
+      const selectedRow = list.querySelector('.gp-branch-row.is-selected')
+      const rowRect = selectedRow?.getBoundingClientRect()
+      const listRect = list.getBoundingClientRect()
+      const header = selectedRow?.closest('.gp-branch-section')?.querySelector('.gp-branch-group')
+      const keyboard = {
+        dialog: box(dialog),
+        expectedSelected,
+        selected: selectedRow?.dataset.value || '',
+        scrollTop: list.scrollTop,
+        visibleTop: rowRect ? rowRect.top >= listRect.top + (header?.offsetHeight || 0) - 0.5 : false,
+        visibleBottom: rowRect ? rowRect.bottom <= listRect.bottom + 0.5 : false,
+        bodyScrollTop: body?.scrollTop || 0,
+        pageScrollTop: document.documentElement.scrollTop,
+      }
+      remote?.click()
+      await raf()
+      await raf()
+      await wait(160)
+      samples.push(sample('collapsed'))
+      window.__branchStability = { samples, keyboard }
+      function setNativeValue(element, value) {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+        setter?.call(element, value)
+        element.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+    })()`,
+  },
+  {
     name: 'switch-repo-skeleton',
     theme: 'neutral',
     mode: 'light',
@@ -1152,6 +1240,7 @@ async function main() {
             return { display: getComputedStyle(avatar).display, width: Math.round(avatar.getBoundingClientRect().width) }
           })(),
           branchProbe: window.__branchProbe || null,
+          branchStability: window.__branchStability || null,
           historyProbe: window.__historyProbe || null,
           font: getComputedStyle(document.body).fontFamily,
           headActions: [...document.querySelectorAll('.gp-head-actions > button, .gp-head-actions > .gp-pull-split > button')]
@@ -1431,6 +1520,53 @@ async function main() {
         if (probe.pickerOpen) throw new Error(scenario.name + ': branch picker stayed open after checkout')
         if (!probe.toast.includes('develop')) {
           throw new Error(scenario.name + ': checkout result was not reported ' + JSON.stringify(probe))
+        }
+      }
+      if (scenario.name === 'neutral-light-branch-stable') {
+        const probe = audit.branchStability
+        if (!probe) throw new Error(scenario.name + ': branch stability probe missing')
+        const frames = probe.samples || []
+        if (frames.length !== 5) {
+          throw new Error(scenario.name + ': expected 5 samples ' + JSON.stringify(frames))
+        }
+        const same = (left, right) =>
+          Array.isArray(left) &&
+          Array.isArray(right) &&
+          left.length === right.length &&
+          left.every((value, index) => Math.abs(value - right[index]) <= 0.5)
+        const fail = (message) => {
+          throw new Error(scenario.name + ': ' + message + ' ' + JSON.stringify(probe))
+        }
+        for (const frame of frames) {
+          if (!same(frame.dialog, frames[0].dialog)) fail('dialog geometry jumped at ' + frame.tag)
+          if (!same(frame.list, frames[0].list)) fail('branch list geometry jumped at ' + frame.tag)
+          if (Math.abs(frame.rowWidth - frames[0].rowWidth) > 0.5) {
+            fail('branch rows shifted horizontally at ' + frame.tag)
+          }
+        }
+        const filtered = frames.find((frame) => frame.tag === 'filtered')
+        const cleared = frames.find((frame) => frame.tag === 'cleared')
+        const expanded = frames.find((frame) => frame.tag === 'expanded')
+        if (!filtered || filtered.rows < 20 || filtered.scrollHeight <= filtered.clientHeight) {
+          fail('filtered state did not overflow the list')
+        }
+        if (!cleared || cleared.scrollHeight > cleared.clientHeight) {
+          fail('cleared state did not remove the scrollbar')
+        }
+        if (!expanded || expanded.rows <= frames[0].rows || expanded.scrollHeight <= expanded.clientHeight) {
+          fail('expanded remote group did not overflow the list')
+        }
+        if (!probe.keyboard?.expectedSelected || probe.keyboard?.selected !== probe.keyboard.expectedSelected) {
+          fail('ArrowDown did not move the selection to the scrolled remote row')
+        }
+        if (!probe.keyboard?.visibleTop || !probe.keyboard?.visibleBottom || !(probe.keyboard?.scrollTop > 0)) {
+          fail('keyboard selection did not scroll the row into the list viewport')
+        }
+        if (probe.keyboard?.bodyScrollTop !== 0 || probe.keyboard?.pageScrollTop !== 0) {
+          fail('keyboard selection scrolled an ancestor container')
+        }
+        if (frames.some((frame) => frame.bodyScrollTop !== 0 || frame.pageScrollTop !== 0)) {
+          fail('filtering scrolled an ancestor container')
         }
       }
       if (scenario.name === 'neutral-light-history-full-width') {

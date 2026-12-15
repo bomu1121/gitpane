@@ -18,6 +18,14 @@ import { QuietLoad } from './lib/quiet-load'
 import { RepoRail } from './components/RepoRail'
 import { errorText, relativeTime } from './lib/format'
 import { SCM_TITLE_MENU, type GitCommandId } from './lib/gitMenu'
+import {
+  branchLabel,
+  gitActionFailure,
+  gitActionSuccess,
+  gitFailureText,
+  gitSuccessText,
+  operationLabel,
+} from './lib/gitText'
 import { onPaneActive, paneClient, rpc } from './lib/transport'
 import type { ActionResult, CommitFile, FileChange, GitBranch, GitCommit, GitDiff, RepoStatus, RepoSummary } from './types'
 
@@ -80,14 +88,6 @@ function storedListWidth(): number {
   } catch {
     return LIST_WIDTH_DEFAULT
   }
-}
-
-function firstLine(text: string): string {
-  const line = text
-    .split(/\r?\n/)
-    .map((value) => value.trim())
-    .find(Boolean)
-  return line || '操作完成'
 }
 
 export function App() {
@@ -847,8 +847,8 @@ export function App() {
         message: text,
         ...flags,
       })
-      if (!result.ok) throw new Error(result.output || '提交失败')
-      showToast(firstLine(result.output), 'ok')
+      if (!result.ok) throw new Error(gitFailureText('提交', result.output, '提交失败'))
+      showToast(gitSuccessText('commit', result.output, '已提交'), 'ok')
       updateMessage('')
       const next = await loadStatus(activeId)
       syncOpenDiff(next, null, 'worktree')
@@ -867,8 +867,16 @@ export function App() {
     setBusy('fetch')
     try {
       const result = await rpc<ActionResult>('fetch', { id: activeId, ...options })
-      if (!result.ok) throw new Error(result.output || '获取失败')
-      showToast(firstLine(result.output || '已获取远端更新'), 'ok')
+      if (!result.ok) throw new Error(gitFailureText('获取', result.output, '获取失败'))
+      showToast(
+        gitSuccessText(
+          'fetch',
+          result.output,
+          options.all ? '已从所有远端获取更新' : '已获取远端更新',
+          { all: options.all },
+        ),
+        'ok',
+      )
       await loadStatus(activeId)
     } catch (cause) {
       showToast(errorText(cause), 'error')
@@ -904,8 +912,11 @@ export function App() {
     setBusy('pull')
     try {
       const result = await rpc<ActionResult>('pull', { id, rebase })
-      if (!result.ok) throw new Error(result.output || '拉取失败')
-      showToast(firstLine(result.output || '已拉取'), 'ok')
+      if (!result.ok) throw new Error(gitFailureText('拉取', result.output, '拉取失败'))
+      showToast(
+        gitSuccessText('pull', result.output, rebase ? '已变基拉取更新' : '已拉取更新'),
+        'ok',
+      )
       await refreshAfterPull(id)
     } catch (cause) {
       showToast(errorText(cause), 'error')
@@ -925,9 +936,12 @@ export function App() {
         remote,
         branch,
       })
-      if (!result.ok) throw new Error(result.output || '拉取失败')
+      if (!result.ok) throw new Error(gitFailureText('拉取', result.output, '拉取失败'))
       setPullOpen(false)
-      showToast(firstLine(result.output || `已从 ${remote}/${branch} 拉取`), 'ok')
+      showToast(
+        gitSuccessText('pullFrom', result.output, `已从 ${remote}/${branch} 合并到当前分支`),
+        'ok',
+      )
       await refreshAfterPull(id)
     } catch (cause) {
       showToast(errorText(cause), 'error')
@@ -1022,8 +1036,8 @@ export function App() {
     setBusy('action')
     try {
       const result = await rpc<ActionResult>('gitAction', { id, op, ...params })
-      if (!result.ok) throw new Error(result.output || '操作失败')
-      showToast(firstLine(result.output || '操作完成'), 'ok')
+      if (!result.ok) throw new Error(gitActionFailure(op, result.output, params))
+      showToast(gitActionSuccess(op, result.output, params), 'ok')
       await refreshAfterAction(id)
       return result
     } catch (cause) {
@@ -1085,7 +1099,7 @@ export function App() {
   function openBranchSwitcher(title = '切换分支'): void {
     if (!activeRepo || busy) return
     pick(
-      { title, kicker: 'SCM', note: '选择要签出的分支。远程分支会按 git 默认规则在本地建立同名分支。', emptyText: '没有分支' },
+      { title, kicker: '源码管理', note: '选择要签出的分支。远程分支会按 git 默认规则在本地建立同名分支。', emptyText: '没有分支' },
       async () => checkoutItems(await branchList()),
       switchBranch,
     )
@@ -1099,8 +1113,8 @@ export function App() {
     setBusy('checkout')
     try {
       const result = await rpc<ActionResult>('gitAction', { id, op: 'checkout', name: target })
-      if (!result.ok) throw new Error(result.output || `无法切换到 ${target}`)
-      showToast(firstLine(result.output || `已切换到 ${target}`), 'ok')
+      if (!result.ok) throw new Error(gitActionFailure('checkout', result.output, { name: target }))
+      showToast(gitActionSuccess('checkout', result.output, { name: target }), 'ok')
       // Re-read the same snapshots the host exposes after a checkout. Keeping
       // the previous patch on screen until the new diff arrives avoids the
       // blank/spinner frame this pane is built to avoid.
@@ -1197,7 +1211,7 @@ export function App() {
     if (!text) {
       setPrompt({
         title: '提交',
-        kicker: 'SCM',
+        kicker: '源码管理',
         label: '提交信息',
         initial: message,
         confirmText: '提交',
@@ -1294,7 +1308,7 @@ export function App() {
       case 'git.pushTo':
       case 'git.pushToForce':
         pick(
-          { title: '推送到', kicker: 'SCM', note: '把当前分支推送到选中的远端分支。' },
+          { title: '推送到', kicker: '源码管理', note: '把当前分支推送到选中的远端分支。' },
           async () => branchItems(await branchList(), true),
           async (value) => {
             const list = await branchList()
@@ -1365,7 +1379,7 @@ export function App() {
         return
       case 'git.merge':
         pick(
-          { title: '合并', kicker: 'SCM', note: '把选中的分支合并到当前分支。' },
+          { title: '合并', kicker: '源码管理', note: '把选中的分支合并到当前分支。' },
           async () => branchItems(await branchList()),
           async (value) => {
             await runAction('merge', { name: value })
@@ -1374,7 +1388,7 @@ export function App() {
         return
       case 'git.rebase':
         pick(
-          { title: '变基分支', kicker: 'SCM', note: '把当前分支变基到选中的分支。' },
+          { title: '变基分支', kicker: '源码管理', note: '把当前分支变基到选中的分支。' },
           async () => branchItems(await branchList()),
           async (value) => {
             await runAction('rebase', { name: value })
@@ -1384,7 +1398,7 @@ export function App() {
       case 'git.branch':
         setPrompt({
           title: '创建分支',
-          kicker: 'SCM',
+        kicker: '源码管理',
           label: '分支名',
           placeholder: 'feature/name',
           confirmText: '创建',
@@ -1397,7 +1411,7 @@ export function App() {
       case 'git.branchFrom':
         setPrompt({
           title: '从现有来源创建新的分支',
-          kicker: 'SCM',
+        kicker: '源码管理',
           label: '新分支名',
           placeholder: 'feature/name',
           confirmText: '创建',
@@ -1411,7 +1425,7 @@ export function App() {
       case 'git.renameBranch':
         setPrompt({
           title: '重命名分支',
-          kicker: 'SCM',
+        kicker: '源码管理',
           label: '新名称',
           initial: status?.branch || activeRepo.branch,
           confirmText: '重命名',
@@ -1423,7 +1437,7 @@ export function App() {
         return
       case 'git.deleteBranch':
         pick(
-          { title: '删除分支', kicker: 'SCM', note: '只会删除本地分支。' },
+          { title: '删除分支', kicker: '源码管理', note: '只会删除本地分支。' },
           async () =>
             branchItems(await branchList()).filter((item) => item.detail !== '当前' && item.detail !== '远程'),
           async (value) => {
@@ -1433,7 +1447,7 @@ export function App() {
         return
       case 'git.deleteRemoteBranch':
         pick(
-          { title: '删除远程分支', kicker: 'SCM', note: '会删除远端上的分支，无法从本机撤销。' },
+          { title: '删除远程分支', kicker: '源码管理', note: '会删除远端上的分支，无法从本机撤销。' },
           async () => branchItems(await branchList(), true),
           async (value) => {
             await runAction('branchDeleteRemote', { name: value })
@@ -1442,7 +1456,7 @@ export function App() {
         return
       case 'git.publish':
         pick(
-          { title: '发布分支', kicker: 'SCM', note: '把当前分支推送到远端并设置上游。' },
+          { title: '发布分支', kicker: '源码管理', note: '把当前分支推送到远端并设置上游。' },
           async () => remoteItems(),
           async (value) => {
             await runAction('publish', { name: status?.branch || activeRepo.branch, remote: value })
@@ -1452,11 +1466,11 @@ export function App() {
       case 'git.addRemote':
         setPrompt({
           title: '添加远程存储库',
-          kicker: 'SCM',
+          kicker: '源码管理',
           label: '名称',
           placeholder: 'origin',
           confirmText: '添加',
-          secondary: { label: 'URL', placeholder: 'https://example.com/repo.git' },
+          secondary: { label: '远端地址', placeholder: 'https://example.com/repo.git' },
           run: async (name, url) => {
             setPrompt(null)
             await runAction('remoteAdd', { name, target: url })
@@ -1465,7 +1479,7 @@ export function App() {
         return
       case 'git.removeRemote':
         pick(
-          { title: '删除远程存储库', kicker: 'SCM', note: '只删除本仓库的远端配置。' },
+          { title: '删除远程存储库', kicker: '源码管理', note: '只删除本仓库的远端配置。' },
           async () => remoteItems(),
           async (value) => {
             await runAction('remoteRemove', { name: value })
@@ -1485,7 +1499,7 @@ export function App() {
         await runAction('stashApply', { index: 0 })
         return
       case 'git.stashApply':
-        pick({ title: '应用储藏', kicker: 'SCM' }, async () => stashItems(), async (value) => {
+        pick({ title: '应用储藏', kicker: '源码管理' }, async () => stashItems(), async (value) => {
           await runAction('stashApply', { index: Number(value) })
         })
         return
@@ -1493,12 +1507,12 @@ export function App() {
         await runAction('stashPop', { index: 0 })
         return
       case 'git.stashPop':
-        pick({ title: '弹出储藏', kicker: 'SCM' }, async () => stashItems(), async (value) => {
+        pick({ title: '弹出储藏', kicker: '源码管理' }, async () => stashItems(), async (value) => {
           await runAction('stashPop', { index: Number(value) })
         })
         return
       case 'git.stashDrop':
-        pick({ title: '删除储藏', kicker: 'SCM' }, async () => stashItems(), async (value) => {
+        pick({ title: '删除储藏', kicker: '源码管理' }, async () => stashItems(), async (value) => {
           await runAction('stashDrop', { index: Number(value) })
         })
         return
@@ -1514,7 +1528,7 @@ export function App() {
         })
         return
       case 'git.stashView':
-        pick({ title: '查看储藏条目', kicker: 'SCM' }, async () => stashItems(), async (value) => {
+        pick({ title: '查看储藏条目', kicker: '源码管理' }, async () => stashItems(), async (value) => {
           const result = await runAction('stashShow', { index: Number(value) })
           if (result) {
             setOutputText(result.output)
@@ -1525,7 +1539,7 @@ export function App() {
       case 'git.createTag':
         setPrompt({
           title: '创建标记',
-          kicker: 'SCM',
+          kicker: '源码管理',
           label: '标记名',
           placeholder: 'v1.0.0',
           confirmText: '创建',
@@ -1537,13 +1551,13 @@ export function App() {
         })
         return
       case 'git.deleteTag':
-        pick({ title: '删除标签', kicker: 'SCM' }, async () => tagItems(), async (value) => {
+        pick({ title: '删除标签', kicker: '源码管理' }, async () => tagItems(), async (value) => {
           await runAction('tagDelete', { name: value })
         })
         return
       case 'git.deleteRemoteTag':
         pick(
-          { title: '删除远程标记', kicker: 'SCM', note: '会删除远端上的标记。' },
+          { title: '删除远程标记', kicker: '源码管理', note: '会删除远端上的标记。' },
           async () => tagItems(),
           async (value) => {
             await runAction('tagDeleteRemote', { name: value })
@@ -1555,7 +1569,7 @@ export function App() {
         return
       case 'git.openWorktree':
         pick(
-          { title: '打开工作树', kicker: 'SCM', note: '把工作树添加到左侧仓库列表。', emptyText: '没有其他工作树' },
+          { title: '打开工作树', kicker: '源码管理', note: '把工作树添加到左侧仓库列表。', emptyText: '没有其他工作树' },
           async () => worktreeItems(),
           async (value) => {
             await addRepo(value)
@@ -1565,7 +1579,7 @@ export function App() {
       case 'git.createWorktree':
         setPrompt({
           title: '创建工作树',
-          kicker: 'SCM',
+          kicker: '源码管理',
           label: '工作树路径',
           confirmText: '创建',
           secondary: { label: '分支或提交', placeholder: 'feature/name', browseLabel: '选择文件夹', browse: pickRepo },
@@ -1577,7 +1591,7 @@ export function App() {
         return
       case 'git.deleteWorktree':
         pick(
-          { title: '删除工作树', kicker: 'SCM', note: '会删除磁盘上的工作树目录。' },
+          { title: '删除工作树', kicker: '源码管理', note: '会删除磁盘上的工作树目录。' },
           async () => worktreeItems(),
           async (value) => {
             await runAction('worktreeDelete', { name: value })
@@ -1587,8 +1601,8 @@ export function App() {
       case 'git.clone':
         setPrompt({
           title: '克隆存储库',
-          kicker: 'Git',
-          label: '存储库 URL',
+          kicker: 'Git 操作',
+          label: '仓库地址',
           placeholder: 'https://example.com/repo.git',
           confirmText: '克隆',
           secondary: {
@@ -1603,8 +1617,8 @@ export function App() {
             setBusy('clone')
             try {
               const result = await rpc<ActionResult>('gitAction', { op: 'clone', name: url, target: path })
-              if (!result.ok) throw new Error(result.output || '克隆失败')
-              showToast(firstLine(result.output), 'ok')
+              if (!result.ok) throw new Error(gitFailureText('克隆', result.output, '克隆失败'))
+              showToast(gitSuccessText('clone', result.output, `已克隆到 ${path}`), 'ok')
               const list = await refreshRepos()
               const added = list.find((repo) => repo.path.toLowerCase() === path.toLowerCase())
               if (added) adoptRepo(added.id)
@@ -1723,7 +1737,7 @@ export function App() {
               <span class="gp-title-repo">{activeRepo.name}</span>
               <span class="gp-title-sep">/</span>
               <span class="gp-title-branch">
-                <Icon name="branch" size={11} /> {status?.branch || activeRepo.branch || 'detached'}
+                <Icon name="branch" size={11} /> {branchLabel(status?.branch || activeRepo.branch || '')}
               </span>
             </>
           ) : (
@@ -1799,7 +1813,7 @@ export function App() {
                           onClick={() => openBranchSwitcher()}
                         >
                           <Icon name="branch" size={12} />
-                          <span class="gp-branch-label">{status?.branch || activeRepo.branch || 'detached'}</span>
+                          <span class="gp-branch-label">{branchLabel(status?.branch || activeRepo.branch || '')}</span>
                           {ahead > 0 && <em>↑{ahead}</em>}
                           {behind > 0 && <em>↓{behind}</em>}
                           <Icon name="chevron" size={10} class="gp-branch-caret" />
@@ -1815,7 +1829,7 @@ export function App() {
                         class="gp-button is-secondary"
                         disabled={Boolean(busy)}
                         onClick={() => void fetchRepo()}
-                        title="git fetch --prune"
+                        title="获取远端更新并清理失效分支"
                       >
                         {busy === 'fetch' ? (
                           <Icon name="spinner" size={13} class="gp-spin" />
@@ -1830,7 +1844,7 @@ export function App() {
                           class="gp-button is-primary gp-pull-main"
                           disabled={Boolean(busy) || !(status?.branch || activeRepo.branch) || Boolean(status?.detached) || !upstream}
                           onClick={() => void pullCurrent()}
-                          title={upstream ? `git pull（${upstream}）` : '当前分支没有设置上游，请用“拉取自…”选择分支'}
+                          title={upstream ? `从 ${upstream} 拉取更新到当前分支` : '当前分支没有设置上游，请用“拉取自…”选择分支'}
                         >
                           {busy === 'pull' ? (
                             <Icon name="spinner" size={13} class="gp-spin" />
@@ -1887,7 +1901,7 @@ export function App() {
                       <Icon name="alert" size={16} />
                       <div>
                         <b>无法读取这个仓库</b>
-                        <span>{activeRepo.error}</span>
+                        <span>{errorText(activeRepo.error)}</span>
                       </div>
                       <button type="button" class="gp-button is-secondary" onClick={() => void loadStatus(activeId)}>
                         重试
@@ -1925,9 +1939,9 @@ export function App() {
                         <span class="gp-tab-spacer" />
                         <span class="gp-tab-meta">
                           {status?.operation
-                            ? `正在 ${status.operation}`
+                            ? `正在${operationLabel(status.operation)}`
                             : status?.detached
-                              ? 'detached HEAD'
+                              ? '游离 HEAD'
                               : '按需读取'}
                         </span>
                       </nav>
@@ -2068,11 +2082,11 @@ export function App() {
           <>
             <span class="gp-status-item">
               <Icon name="branch" size={11} />
-              {status?.branch || activeRepo?.branch || '没有仓库'}
+              {activeRepo ? branchLabel(status?.branch || activeRepo.branch || '') : '没有仓库'}
             </span>
             {ahead > 0 && <span class="gp-status-ahead">↑{ahead}</span>}
             {behind > 0 && <span class="gp-status-behind">↓{behind}</span>}
-            {status?.operation && <span class="gp-status-warn">正在 {status.operation}</span>}
+            {status?.operation && <span class="gp-status-warn">正在{operationLabel(status.operation)}</span>}
             <span class="gp-status-spacer" />
             <span class="gp-status-count">
               {changedCount ? `${changedCount} 项未提交` : '工作区干净'}

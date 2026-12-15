@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks'
 
 import { Icon } from './Icons'
 import { useDialogFocus } from '../lib/dialogFocus'
+import { branchLabel, isDetachedBranch } from '../lib/gitText'
 import type { GitBranch, RepoSummary } from '../types'
 
 function branchShort(branch: GitBranch): string {
@@ -68,7 +69,7 @@ export function PullDialog({
         </header>
         <div class="gp-dialog-body">
           <p class="gp-dialog-note">
-            把选中的远端分支合并到当前分支 <b>{currentBranch || 'detached HEAD'}</b>。会先获取远端更新。
+            把选中的远端分支合并到当前分支 <b>{branchLabel(currentBranch || '')}</b>。会先获取远端更新。
           </p>
           <label class="gp-search is-dialog">
             <Icon name="search" size={13} />
@@ -109,7 +110,7 @@ export function PullDialog({
           <button
             type="button"
             class="gp-button is-primary"
-            disabled={!target || busy || !currentBranch || currentBranch === '(detached)'}
+            disabled={!target || busy || isDetachedBranch(currentBranch)}
             onClick={() => target && onConfirm(target.remote, branchShort(target))}
           >
             {busy ? <Icon name="spinner" size={13} class="gp-spin" /> : <Icon name="download" size={13} />}

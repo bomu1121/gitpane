@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks'
 import { FileTypeIcon } from './FileTypeIcon'
 import { Icon } from './Icons'
 import { pluralChanges, splitPath, stagedKind, statusLabel, statusLetter, worktreeKind } from '../lib/format'
+import { branchLabel, operationLabel } from '../lib/gitText'
 import type { FileChange, RepoStatus } from '../types'
 
 export interface SelectedFile {
@@ -212,7 +213,7 @@ export function ChangesView({
         {status.operation && (
           <div class="gp-operation">
             <Icon name="alert" size={13} />
-            <span>仓库正在进行 {status.operation}，请先在终端完成或中止。</span>
+            <span>仓库正在进行{operationLabel(status.operation)}，请先在终端完成或中止。</span>
           </div>
         )}
         <Group
@@ -270,7 +271,7 @@ export function ChangesView({
           value={message}
           rows={3}
           spellcheck={false}
-          placeholder={`消息（Ctrl+Enter 在“${status.branch || 'detached'}”提交）`}
+          placeholder={`消息（Ctrl+Enter 在“${branchLabel(status.branch || '')}”提交）`}
           onInput={(event) => onMessage((event.currentTarget as HTMLTextAreaElement).value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {

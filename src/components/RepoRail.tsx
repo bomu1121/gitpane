@@ -1,4 +1,6 @@
 import { Icon } from './Icons'
+import { errorText } from '../lib/format'
+import { branchLabel } from '../lib/gitText'
 import type { RepoSummary } from '../types'
 
 interface Props {
@@ -40,7 +42,11 @@ export function RepoRail({ repos, activeId, onSelect, onAdd, onRemove }: Props) 
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') onSelect(repo.id)
               }}
-              title={repo.error || `${repo.name} · ${repo.branch || '未初始化'}\n${repo.path}`}
+              title={
+                repo.error
+                  ? errorText(repo.error)
+                  : `${repo.name} · ${repo.branch ? branchLabel(repo.branch) : '未初始化'}\n${repo.path}`
+              }
             >
               <div class="gp-repo-avatar">{initials(repo.name)}</div>
               <div class="gp-repo-body">
@@ -54,7 +60,7 @@ export function RepoRail({ repos, activeId, onSelect, onAdd, onRemove }: Props) 
                 </div>
                 <div class="gp-repo-meta">
                   <Icon name="branch" size={11} />
-                  <span class="gp-repo-branch">{repo.branch || '未初始化'}</span>
+                  <span class="gp-repo-branch">{repo.branch ? branchLabel(repo.branch) : '未初始化'}</span>
                   {repo.ahead > 0 && <span class="gp-ahead">↑{repo.ahead}</span>}
                   {repo.behind > 0 && <span class="gp-behind">↓{repo.behind}</span>}
                 </div>

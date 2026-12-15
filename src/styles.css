@@ -2298,12 +2298,13 @@ body.gp-resizing * {
 }
 
 .gp-branch-list {
-  max-height: 310px;
+  height: clamp(150px, calc(100vh - 290px), 310px);
   overflow: auto;
   padding: 3px;
   border: 1px solid var(--gp-border);
   border-radius: 8px;
   background: var(--gp-bg);
+  scrollbar-gutter: stable;
 }
 
 .gp-branch-section + .gp-branch-section {

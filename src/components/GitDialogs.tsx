@@ -61,7 +61,7 @@ export function PromptDialog({
       <section ref={dialogRef} class="gp-dialog is-prompt" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
         <header class="gp-dialog-head">
           <div>
-            <span class="gp-dialog-kicker">{kicker || 'Git'}</span>
+            <span class="gp-dialog-kicker">{kicker || '源码管理'}</span>
             <h2>{title}</h2>
           </div>
           <button type="button" class="gp-icon-button" aria-label="关闭" onClick={onClose}>
@@ -234,9 +234,19 @@ export function PickerDialog({
 
   useEffect(() => {
     if (!open || !selected) return
-    const rows = listRef.current?.querySelectorAll<HTMLElement>('.gp-branch-row')
-    const row = rows ? [...rows].find((node) => node.dataset.value === selected) : undefined
-    row?.scrollIntoView({ block: 'nearest' })
+    const list = listRef.current
+    if (!list) return
+    const row = [...list.querySelectorAll<HTMLElement>('.gp-branch-row')].find(
+      (node) => node.dataset.value === selected,
+    )
+    if (!row) return
+    const rowRect = row.getBoundingClientRect()
+    const listRect = list.getBoundingClientRect()
+    const section = row.closest('.gp-branch-section')
+    const header = section?.querySelector<HTMLElement>('.gp-branch-group')
+    const top = listRect.top + (header?.offsetHeight ?? 0)
+    if (rowRect.top < top) list.scrollTop -= top - rowRect.top
+    else if (rowRect.bottom > listRect.bottom) list.scrollTop += rowRect.bottom - listRect.bottom
   }, [open, selected])
 
   const dialogRef = useDialogFocus({
@@ -253,7 +263,7 @@ export function PickerDialog({
       <section ref={dialogRef} class="gp-dialog" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
         <header class="gp-dialog-head">
           <div>
-            <span class="gp-dialog-kicker">{kicker || 'Git'}</span>
+            <span class="gp-dialog-kicker">{kicker || '源码管理'}</span>
             <h2>{title}</h2>
           </div>
           <button type="button" class="gp-icon-button" aria-label="关闭" onClick={onClose}>
@@ -449,7 +459,7 @@ export function ActionConfirmDialog({
       <section ref={dialogRef} class="gp-dialog is-confirm" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
         <header class="gp-dialog-head">
           <div>
-            <span class="gp-dialog-kicker">{kicker || 'Git'}</span>
+            <span class="gp-dialog-kicker">{kicker || '源码管理'}</span>
             <h2>{title}</h2>
           </div>
           <button type="button" class="gp-icon-button" aria-label="关闭" onClick={onClose}>
